@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CNS-Campus Navigation System</title>
+
+  <!-- Leaflet CSS & Material Symbols -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" />
+
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Kemaskini scrollbar mendatar untuk bar filter */
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      white-space: nowrap;
+      padding-bottom: 4px;
+      -ms-overflow-style: none;  /* IE and Edge */
+      scrollbar-width: none;  /* Firefox */
+    }
+    .filter-row::-webkit-scrollbar {
+      display: none; /* Chrome, Safari and Opera */
+    }
+    .filter-btn {
+      flex: 0 0 auto;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-frame">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-row">
+        <img src="logo.png" alt="CNS Logo" class="app-logo-img" onerror="this.style.display='none'">
+        <h1 class="app-title">CNS</h1>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="content-container">
+
+      <!-- MAP SCREEN -->
+      <section class="screen" id="screen-map">
+        <div class="search-overlay">
+          <span class="material-symbols-rounded leading-icon">search</span>
+          <input type="text" id="map-search-input" placeholder="Search building, room, facility...">
+          <div id="map-search-results" class="search-results-dropdown hidden"></div>
+        </div>
+
+        <div id="route-banner" class="route-banner hidden">
+          <div class="route-info" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <span class="material-symbols-rounded">directions_walk</span>
+            <span id="route-time">-- min</span>
+            <small id="route-dist">(-- m)</small>
+
+            <!-- DROPDOWN TUKAR LALUAN -->
+            <select id="route-selector-dropdown" style="
+              background: rgba(255, 255, 255, 0.25);
+              color: #ffffff;
+              border: 1px solid rgba(255, 255, 255, 0.5);
+              border-radius: 6px;
+              padding: 2px 6px;
+              font-size: 11px;
+              font-weight: 600;
+              outline: none;
+              cursor: pointer;
+            "></select>
+          </div>
+          <button id="clear-route-btn" class="icon-btn-sm">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+        </div>
+
+        <div id="map" class="map-container"></div>
+
+        <button class="fab-navigate" id="map-navigate-btn">
+          <span class="material-symbols-rounded">near_me</span> Route
+        </button>
+      </section>
+
+      <!-- BUILDING SCREEN -->
+      <section class="screen active" id="screen-building">
+        <div class="search-bar">
+          <span class="material-symbols-rounded leading-icon">search</span>
+          <input type="text" id="building-search" placeholder="Search buildings...">
+        </div>
+
+        <div class="filter-row" id="building-filter-row">
+          <button class="filter-btn active" data-category="All">All</button>
+          <button class="filter-btn" data-category="Dorm">Dorm</button>
+          <button class="filter-btn" data-category="Cafe">Cafe</button>
+          <button class="filter-btn" data-category="Academic">Academic</button>
+          <button class="filter-btn" data-category="Other">Other</button>
+        </div>
+
+        <div class="card-list" id="building-list"></div>
+
+        <button class="fab-add hidden" id="building-add-fab" onclick="openBuildingModal(event)">
+          <span class="material-symbols-rounded">add</span> Building
+        </button>
+      </section>
+
+      <!-- ROOM SCREEN -->
+      <section class="screen" id="screen-room">
+        <div class="search-bar">
+          <span class="material-symbols-rounded leading-icon">search</span>
+          <input type="text" id="room-search" placeholder="Search rooms...">
+        </div>
+
+        <div class="filter-row" id="room-filter-row">
+          <button class="filter-btn active" data-category="All">All</button>
+          <button class="filter-btn" data-category="Lecture">Lecture</button>
+          <button class="filter-btn" data-category="Tutorial">Tutorial</button>
+          <button class="filter-btn" data-category="Lab">Lab</button>
+        </div>
+
+        <div class="card-list" id="room-list"></div>
+
+        <button class="fab-add hidden" id="room-add-fab" onclick="openRoomModal(event)">
+          <span class="material-symbols-rounded">add</span> Room
+        </button>
+      </section>
+
+      <!-- FACILITIES SCREEN -->
+      <section class="screen" id="screen-facilities">
+        <div class="search-bar">
+          <span class="material-symbols-rounded leading-icon">search</span>
+          <input type="text" id="facilities-search" placeholder="Search facilities...">
+        </div>
+
+        <!-- Filter Row Facilities Disertakan Kategori Baharu -->
+        <div class="filter-row" id="facilities-filter-row">
+          <button class="filter-btn active" data-category="All">All</button>
+          <button class="filter-btn" data-category="Restroom">Restroom</button>
+          <button class="filter-btn" data-category="Sport">Sport</button>
+          <button class="filter-btn" data-category="Prayer">Prayer</button>
+          <button class="filter-btn" data-category="Academic">Academic</button>
+          <button class="filter-btn" data-category="Park">Park</button>
+          <button class="filter-btn" data-category="Other">Other</button>
+        </div>
+
+        <div class="card-list" id="facilities-list"></div>
+
+        <button class="fab-add hidden" id="facility-add-fab" onclick="openFacilityModal(event)">
+          <span class="material-symbols-rounded">add</span> Facility
+        </button>
+      </section>
+
+      <!-- LOGIN SCREEN -->
+      <section class="screen" id="screen-login">
+        <div class="auth-card">
+          <h2 class="auth-headline">Admin Login</h2>
+          <div class="text-field">
+            <input type="text" id="login-username" placeholder=" ">
+            <label for="login-username">Username</label>
+          </div>
+          <div class="text-field">
+            <input type="password" id="login-password" placeholder=" ">
+            <label for="login-password">Password</label>
+          </div>
+          <p id="login-error" class="error-msg hidden">Invalid input</p>
+          <button id="login-submit-btn" class="btn-primary-lg">Log In</button>
+        </div>
+      </section>
+
+      <!-- LOGOUT SCREEN -->
+      <section class="screen" id="screen-logout">
+        <div class="auth-card">
+          <div class="admin-badge">
+            <span class="material-symbols-rounded">admin_panel_settings</span>
+            <span>Admin Active</span>
+          </div>
+          <p class="admin-desc">You are logged in as administrator.</p>
+
+          <button id="btn-edit-interface" class="btn-primary-lg" style="margin-bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;">
+            <span class="material-symbols-rounded">tune</span> Edit Interface
+          </button>
+
+          <button id="logout-submit-btn" class="btn-error-lg">Log Out</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav">
+      <button class="nav-item" data-target="screen-map">
+        <div class="indicator">
+          <span class="material-symbols-rounded">map</span>
+        </div>
+        <span class="label">Map</span>
+      </button>
+
+      <button class="nav-item active" data-target="screen-building">
+        <div class="indicator">
+          <span class="material-symbols-rounded">apartment</span>
+        </div>
+        <span class="label">Building</span>
+      </button>
+
+      <button class="nav-item" data-target="screen-room">
+        <div class="indicator">
+          <span class="material-symbols-rounded">meeting_room</span>
+        </div>
+        <span class="label">Room</span>
+      </button>
+
+      <button class="nav-item" data-target="screen-facilities">
+        <div class="indicator">
+          <span class="material-symbols-rounded">diversity_3</span>
+        </div>
+        <span class="label">Facilities</span>
+      </button>
+
+      <button class="nav-item" id="nav-auth-item">
+        <div class="indicator">
+          <span class="material-symbols-rounded">account_circle</span>
+        </div>
+        <span class="label" id="nav-auth-label">Log in</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL LOCATION PERMISSION -->
+  <div id="location-modal" class="modal-backdrop hidden">
+    <div class="location-popup-card">
+      <div class="location-icon-wrapper">
+        <span class="material-symbols-rounded">my_location</span>
+      </div>
+      <h3>Guna Lokasi Semasa?</h3>
+      <p>Aplikasi memerlukan kebenaran lokasi (GPS) anda untuk menyediakan panduan laluan pejalan kaki.</p>
+      <div class="location-modal-actions">
+        <button type="button" id="deny-location-btn" class="btn-outlined">Tolak</button>
+        <button type="button" id="allow-location-btn" class="btn-filled">Benarkan Akses</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ADD ITEM (ADMIN GENERAL) -->
+  <div id="admin-add-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <h3 id="admin-modal-title">Add Item</h3>
+      <form id="admin-add-form">
+        <input type="hidden" id="admin-entry-type">
+        <div class="form-group">
+          <input type="text" id="entry-name" class="dropdown-select" placeholder="Name" required>
+        </div>
+        <div class="form-group">
+          <input type="text" id="entry-desc" class="dropdown-select" placeholder="Description">
+        </div>
+        <div class="form-group">
+          <input type="text" id="entry-category" class="dropdown-select" placeholder="Category (e.g. Cafe, Lecture)" required>
+        </div>
+        <div id="bld-coords-fields" class="coords-group hidden">
+          <input type="number" step="any" id="entry-lat" class="dropdown-select" placeholder="Latitude (3.1390)">
+          <input type="number" step="any" id="entry-lng" class="dropdown-select" placeholder="Longitude (101.6869)">
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="close-admin-modal" class="btn-outlined">Cancel</button>
+          <button type="submit" class="btn-filled">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL VIEW ON MAP -->
+  <div id="facility-map-modal" class="modal-backdrop hidden" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); display:flex; justify-content:center; align-items:center; z-index:3000;">
+    <div class="modal-sheet" style="background:#fff; width:90%; max-width:500px; border-radius:16px; padding:20px; box-shadow:0 8px 24px rgba(0,0,0,0.2);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 id="fac-map-title" style="margin:0; font-size:16px; color:#1e293b;">Facility Location</h3>
+        <button onclick="closeFacilityMapModal()" style="background:none; border:none; cursor:pointer; color:#64748b;">
+          <span class="material-symbols-rounded">close</span>
+        </button>
+      </div>
+      
+      <div style="width:100%; height:300px; border-radius:12px; overflow:hidden; background:#e2e8f0;">
+        <iframe id="fac-map-iframe" width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:14px;">
+        <a id="fac-map-external-btn" href="#" target="_blank" class="btn-filled" style="flex:1; text-align:center; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:6px; font-size:13px;">
+          <span class="material-symbols-rounded" style="font-size:16px;">open_in_new</span> Open Google Maps
+        </a>
+        <button type="button" onclick="closeFacilityMapModal()" class="btn-outlined">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ADD / EDIT BUILDING -->
+  <div id="building-modal" class="modal-backdrop hidden" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; justify-content:center; align-items:center; z-index:2000;">
+    <div class="modal-sheet" style="background:#fff; width:90%; max-width:550px; max-height:85vh; overflow-y:auto; border-radius:16px; padding:20px;">
+      
+      <h3 style="margin-top:0;">Add / Edit Building</h3>
+      <input type="hidden" id="bld-modal-edit-id" value="">
+      <input type="hidden" id="bld-modal-image-data" value="">
+
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+        <input type="text" id="bld-modal-name" class="dropdown-select" placeholder="Building Name (e.g. Bangunan Canseleri)" required>
+        <input type="text" id="bld-modal-desc" class="dropdown-select" placeholder="Description (Optional - e.g. Main Administration)">
+        <input type="text" id="bld-modal-category" class="dropdown-select" placeholder="Category (e.g. Dorm, Cafe, Academic, Other)">
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+          <input type="number" step="any" id="bld-modal-lat" class="dropdown-select" placeholder="Latitude (Optional)">
+          <input type="number" step="any" id="bld-modal-lng" class="dropdown-select" placeholder="Longitude (Optional)">
+        </div>
+        <input type="url" id="bld-modal-mapurl" class="dropdown-select" placeholder="Google Maps Link (Optional)">
+
+        <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
+          <label style="font-size:12px; font-weight:600; color:#475569;">Building Image (Optional):</label>
+          <input type="file" id="bld-modal-image-file" accept="image/*" class="dropdown-select" style="padding:8px;">
+          <div id="bld-image-preview-container" style="display:none; margin-top:6px; align-items:center; gap:8px;">
+            <img id="bld-image-preview" src="" alt="Preview" style="width:50px; height:50px; object-fit:cover; border-radius:8px;">
+            <span style="font-size:12px; color:#64748b;">Image Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pilihan No Status / Hide Operating Hours -->
+      <div style="background:#f1f5f9; padding:10px; border-radius:8px; margin-bottom:12px;">
+        <label style="font-size:13px; font-weight:600; color:#1e293b; display:flex; align-items:center; gap:8px; cursor:pointer;">
+          <input type="checkbox" id="bld-no-status" style="width:16px; height:16px;">
+          No Status (Hide Operating Hours Box)
+        </label>
+      </div>
+
+      <h4 style="margin: 12px 0 8px 0; font-size:14px; color:#334155;">Operating & Break Hours</h4>
+      
+      <div id="bld-weekly-hours-container" style="display:flex; flex-direction:column; gap:12px;">
+
+        <!-- Monday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Monday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="bld-247-Monday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="bld-closed-Monday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="bld-open-Monday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="bld-close-Monday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="bld-bstart-Monday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="bld-bend-Monday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Tuesday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Tuesday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="bld-247-Tuesday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="bld-closed-Tuesday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="bld-open-Tuesday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="bld-close-Tuesday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="bld-bstart-Tuesday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="bld-bend-Tuesday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Wednesday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Wednesday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="bld-247-Wednesday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="bld-closed-Wednesday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="bld-open-Wednesday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="bld-close-Wednesday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="bld-bstart-Wednesday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="bld-bend-Wednesday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Thursday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Thursday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="bld-247-Thursday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="bld-closed-Thursday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="bld-open-Thursday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="bld-close-Thursday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="bld-bstart-Thursday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="bld-bend-Thursday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Friday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Friday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="bld-247-Friday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="bld-closed-Friday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="bld-open-Friday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="bld-close-Friday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="bld-bstart-Friday" value="12:30" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="bld-bend-Friday" value="14:30" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Saturday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Saturday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="bld-247-Saturday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="bld-closed-Saturday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="bld-open-Saturday" value="09:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="bld-close-Saturday" value="18:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="bld-bstart-Saturday" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="bld-bend-Saturday" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Sunday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Sunday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="bld-247-Sunday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="bld-closed-Sunday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="bld-open-Sunday" value="09:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="bld-close-Sunday" value="18:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="bld-bstart-Sunday" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="bld-bend-Sunday" style="width:100%;"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button type="button" onclick="closeBuildingModal()" class="btn-outlined">Cancel</button>
+        <button type="button" id="bld-save-btn" onclick="saveBuildingFromModal()" class="btn-filled">Save</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL ADD / EDIT FACILITY -->
+  <div id="facility-modal" class="modal-backdrop hidden" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; justify-content:center; align-items:center; z-index:2000;">
+    <div class="modal-sheet" style="background:#fff; width:90%; max-width:550px; max-height:85vh; overflow-y:auto; border-radius:16px; padding:20px;">
+      
+      <h3 style="margin-top:0;">Add / Edit Facility</h3>
+      <input type="hidden" id="fac-modal-edit-id" value="">
+      <input type="hidden" id="fac-modal-image-data" value="">
+
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+        <input type="text" id="fac-modal-building" class="dropdown-select" placeholder="Building Name (Optional - e.g. Block A)">
+        <input type="text" id="fac-modal-name" class="dropdown-select" placeholder="Name (e.g. Main Restroom)" required>
+        <input type="text" id="fac-modal-desc" class="dropdown-select" placeholder="Description (Optional - e.g. Gender separated)">
+        <input type="text" id="fac-modal-category" class="dropdown-select" placeholder="Category (e.g. Restroom, Sport, Prayer, Academic, Park, Other)">
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+          <input type="number" step="any" id="fac-modal-lat" class="dropdown-select" placeholder="Latitude (Optional)">
+          <input type="number" step="any" id="fac-modal-lng" class="dropdown-select" placeholder="Longitude (Optional)">
+        </div>
+        <input type="url" id="fac-modal-mapurl" class="dropdown-select" placeholder="Google Maps Link (Optional)">
+
+        <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
+          <label style="font-size:12px; font-weight:600; color:#475569;">Facility Image (Optional):</label>
+          <input type="file" id="fac-modal-image-file" accept="image/*" class="dropdown-select" style="padding:8px;">
+          <div id="fac-image-preview-container" style="display:none; margin-top:6px; align-items:center; gap:8px;">
+            <img id="fac-image-preview" src="" alt="Preview" style="width:50px; height:50px; object-fit:cover; border-radius:8px;">
+            <span style="font-size:12px; color:#64748b;">Image Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pilihan No Status / Hide Operating Hours -->
+      <div style="background:#f1f5f9; padding:10px; border-radius:8px; margin-bottom:12px;">
+        <label style="font-size:13px; font-weight:600; color:#1e293b; display:flex; align-items:center; gap:8px; cursor:pointer;">
+          <input type="checkbox" id="fac-no-status" style="width:16px; height:16px;">
+          No Status (Hide Operating Hours Box)
+        </label>
+      </div>
+
+      <h4 style="margin: 12px 0 8px 0; font-size:14px; color:#334155;">Operating & Break Hours</h4>
+      
+      <div id="weekly-hours-container" style="display:flex; flex-direction:column; gap:12px;">
+
+        <!-- Monday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Monday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="fac-247-Monday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="fac-closed-Monday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="fac-open-Monday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="fac-close-Monday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="fac-bstart-Monday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="fac-bend-Monday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Tuesday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Tuesday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="fac-247-Tuesday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="fac-closed-Tuesday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="fac-open-Tuesday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="fac-close-Tuesday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="fac-bstart-Tuesday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="fac-bend-Tuesday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Wednesday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Wednesday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="fac-247-Wednesday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="fac-closed-Wednesday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="fac-open-Wednesday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="fac-close-Wednesday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="fac-bstart-Wednesday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="fac-bend-Wednesday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Thursday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Thursday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="fac-247-Thursday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="fac-closed-Thursday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="fac-open-Thursday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="fac-close-Thursday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="fac-bstart-Thursday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="fac-bend-Thursday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Friday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Friday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="fac-247-Friday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="fac-closed-Friday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="fac-open-Friday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="fac-close-Friday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="fac-bstart-Friday" value="12:30" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="fac-bend-Friday" value="14:30" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Saturday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Saturday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="fac-247-Saturday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="fac-closed-Saturday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="fac-open-Saturday" value="09:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="fac-close-Saturday" value="18:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="fac-bstart-Saturday" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="fac-bend-Saturday" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Sunday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Sunday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="fac-247-Sunday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="fac-closed-Sunday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="fac-open-Sunday" value="09:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="fac-close-Sunday" value="18:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="fac-bstart-Sunday" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="fac-bend-Sunday" style="width:100%;"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button type="button" onclick="closeFacilityModal()" class="btn-outlined">Cancel</button>
+        <button type="button" id="fac-save-btn" onclick="saveFacilityFromModal()" class="btn-filled">Save</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL ADD / EDIT ROOM -->
+  <div id="room-modal" class="modal-backdrop hidden" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; justify-content:center; align-items:center; z-index:2000;">
+    <div class="modal-sheet" style="background:#fff; width:90%; max-width:550px; max-height:85vh; overflow-y:auto; border-radius:16px; padding:20px;">
+      
+      <h3 style="margin-top:0;">Add / Edit Room</h3>
+      <input type="hidden" id="room-modal-edit-id" value="">
+      <input type="hidden" id="room-modal-image-data" value="">
+
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+        <input type="text" id="room-modal-building" class="dropdown-select" placeholder="Building Name (e.g. Main Academic Hall)">
+        <input type="text" id="room-modal-name" class="dropdown-select" placeholder="Name (e.g. Lecture Hall 101)" required>
+        <input type="text" id="room-modal-desc" class="dropdown-select" placeholder="Description (Optional - e.g. Audio Visual Equipped)">
+        <input type="text" id="room-modal-category" class="dropdown-select" placeholder="Category (e.g. Lecture, Tutorial, Lab)">
+        <input type="number" id="room-modal-capacity" class="dropdown-select" placeholder="Capacity (e.g. 150)">
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+          <input type="number" step="any" id="room-modal-lat" class="dropdown-select" placeholder="Latitude (Optional)">
+          <input type="number" step="any" id="room-modal-lng" class="dropdown-select" placeholder="Longitude (Optional)">
+        </div>
+        <input type="url" id="room-modal-mapurl" class="dropdown-select" placeholder="Google Maps Link (Optional)">
+
+        <div style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
+          <label style="font-size:12px; font-weight:600; color:#475569;">Room Image (Optional):</label>
+          <input type="file" id="room-modal-image-file" accept="image/*" class="dropdown-select" style="padding:8px;">
+          <div id="room-image-preview-container" style="display:none; margin-top:6px; align-items:center; gap:8px;">
+            <img id="room-image-preview" src="" alt="Preview" style="width:50px; height:50px; object-fit:cover; border-radius:8px;">
+            <span style="font-size:12px; color:#64748b;">Image Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pilihan No Status / Hide Operating Hours -->
+      <div style="background:#f1f5f9; padding:10px; border-radius:8px; margin-bottom:12px;">
+        <label style="font-size:13px; font-weight:600; color:#1e293b; display:flex; align-items:center; gap:8px; cursor:pointer;">
+          <input type="checkbox" id="room-no-status" style="width:16px; height:16px;">
+          No Status (Hide Operating Hours Box)
+        </label>
+      </div>
+
+      <h4 style="margin: 12px 0 8px 0; font-size:14px; color:#334155;">Operating & Break Hours</h4>
+      
+      <div id="room-weekly-hours-container" style="display:flex; flex-direction:column; gap:12px;">
+
+        <!-- Monday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Monday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="room-247-Monday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="room-closed-Monday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="room-open-Monday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="room-close-Monday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="room-bstart-Monday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="room-bend-Monday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Tuesday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Tuesday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="room-247-Tuesday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="room-closed-Tuesday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="room-open-Tuesday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="room-close-Tuesday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="room-bstart-Tuesday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="room-bend-Tuesday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Wednesday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Wednesday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="room-247-Wednesday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="room-closed-Wednesday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="room-open-Wednesday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="room-close-Wednesday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="room-bstart-Wednesday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="room-bend-Wednesday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Thursday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Thursday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="room-247-Thursday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="room-closed-Thursday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="room-open-Thursday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="room-close-Thursday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="room-bstart-Thursday" value="13:00" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="room-bend-Thursday" value="14:00" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Friday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Friday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="room-247-Friday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="room-closed-Friday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="room-open-Friday" value="08:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="room-close-Friday" value="22:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="room-bstart-Friday" value="12:30" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="room-bend-Friday" value="14:30" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Saturday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Saturday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="room-247-Saturday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="room-closed-Saturday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="room-open-Saturday" value="09:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="room-close-Saturday" value="18:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="room-bstart-Saturday" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="room-bend-Saturday" style="width:100%;"></div>
+          </div>
+        </div>
+
+        <!-- Sunday -->
+        <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;">
+            <strong>Sunday</strong>
+            <div style="display:flex; gap:10px; font-size:12px;">
+              <label><input type="checkbox" id="room-247-Sunday"> Open 24 Hours</label>
+              <label><input type="checkbox" id="room-closed-Sunday"> Closed</label>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; font-size:12px;">
+            <div>Open: <input type="time" id="room-open-Sunday" value="09:00" style="width:100%;"></div>
+            <div>Close: <input type="time" id="room-close-Sunday" value="18:00" style="width:100%;"></div>
+            <div>Break Start: <input type="time" id="room-bstart-Sunday" style="width:100%;"></div>
+            <div>Break End: <input type="time" id="room-bend-Sunday" style="width:100%;"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button type="button" onclick="closeRoomModal()" class="btn-outlined">Cancel</button>
+        <button type="button" id="room-save-btn" onclick="saveRoomFromModal()" class="btn-filled">Save</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL EDIT ITEM (ADMIN GENERAL) -->
+  <div id="admin-edit-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <h3 id="admin-edit-title">Edit Item</h3>
+      <form id="admin-edit-form">
+        <input type="hidden" id="edit-entry-id">
+        <input type="hidden" id="edit-entry-type">
+        <div class="form-group">
+          <input type="text" id="edit-entry-name" class="dropdown-select" placeholder="Name" required>
+        </div>
+        <div class="form-group">
+          <input type="text" id="edit-entry-desc" class="dropdown-select" placeholder="Description">
+        </div>
+        <div class="form-group">
+          <input type="text" id="edit-entry-category" class="dropdown-select" placeholder="Category" required>
+        </div>
+        <div id="edit-bld-coords" class="coords-group hidden">
+          <input type="number" step="any" id="edit-entry-lat" class="dropdown-select" placeholder="Latitude">
+          <input type="number" step="any" id="edit-entry-lng" class="dropdown-select" placeholder="Longitude">
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="close-edit-modal" class="btn-outlined">Cancel</button>
+          <button type="submit" class="btn-filled">Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ROUTING (DENGAN INPUT CARIAN DINAMIK) -->
+  <div id="nav-modal" class="modal-backdrop hidden">
+    <div class="modal-sheet" style="position: relative;">
+      <h3>Plan Route</h3>
+      
+      <!-- Input Lokasi Permulaan (Start) -->
+      <div class="form-group" style="position: relative; margin-bottom: 15px;">
+        <label style="font-size: 12px; font-weight: bold;">Start Location:</label>
+        <input type="text" id="route-start-input" class="dropdown-select" placeholder="Cari lokasi permulaan..." autocomplete="off" style="width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 6px;" />
+        <div id="route-start-results" class="search-dropdown hidden" style="position: absolute; top: 100%; left: 0; right: 0; max-height: 180px; overflow-y: auto; background: white; border: 1px solid #ccc; z-index: 1000; border-radius: 0 0 6px 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);"></div>
+      </div>
+
+      <!-- Input Destinasi (End) -->
+      <div class="form-group" style="position: relative; margin-bottom: 20px;">
+        <label style="font-size: 12px; font-weight: bold;">Destination:</label>
+        <input type="text" id="route-end-input" class="dropdown-select" placeholder="Cari destinasi..." autocomplete="off" style="width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 6px;" />
+        <div id="route-end-results" class="search-dropdown hidden" style="position: absolute; top: 100%; left: 0; right: 0; max-height: 180px; overflow-y: auto; background: white; border: 1px solid #ccc; z-index: 1000; border-radius: 0 0 6px 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="close-nav-modal" class="btn-outlined">Cancel</button>
+        <button type="button" id="calc-route-btn" class="btn-filled">Get Route</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS & Application Modules -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.min.js"></script>
+  <script type="module" src="map.js"></script>
+  <script type="module" src="building.js"></script>
+  <script type="module" src="room.js"></script>
+  <script type="module" src="facilities.js"></script>
+  <script type="module" src="login.js"></script>
+  <script type="module" src="logout.js"></script>
+</body>
+</html>
